@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>忘川典当行 - AI实时剧情 · 进入记忆</title>
+<style>
+/* ===== 全局 ===== */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;500;700;900&display=swap');
+
+:root {
+  --gold: #c9a96e; --gold-light: #e8d5a3; --gold-dark: #8b6914;
+  --bg-dark: #0a0a0c; --bg-panel: #141418e6;
+  --text-main: #e0d5c0; --text-dim: #8a8070; --text-bright: #f5e6c8;
+  --red: #8b2500; --blue: #1a3a5c;
+  --mem-bg: #060510;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+body{
+  font-family:'Noto Serif SC','SimSun',serif;
+  background:#050508; color:var(--text-main);
+  overflow:hidden; height:100vh; width:100vw;
+  user-select:none; -webkit-user-select:none;
+}
+
+#game-root{position:relative;width:100vw;height:100vh;overflow:hidden;}
+
+/* ===== 场景层 ===== */
+.scene{position:absolute;top:0;left:0;width:100%;height:100%;transition:opacity 1s;opacity:0;pointer-events:none;z-index:1;}
+.scene.on{opacity:1;pointer-events:auto;z-index:10;}
+
+.bg-img{position:absolute;top:0;left:0;width:100%;height:100%;background-size:cover;background-position:center;filter:brightness(0.35) saturate(0.6);}
+.bg-vignette{position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(ellipse at center,transparent 30%,rgba(5,5,8,0.9) 100%);pointer-events:none;}
+
+/* ===== 标题画面 ===== */
+#scene-title .bg-img{background-image:url('assets/game_UI_title_screen_design__d_2026-06-12T09-36-34.png');filter:brightness(0.45) saturate(0.7);}
+
+.title-wrap{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:5;}
+
+.title-glow{position:absolute;width:350px;height:350px;background:radial-gradient(circle,rgba(201,169,110,0.12),transparent 70%);border-radius:50%;animation:glowPulse 4s ease-in-out infinite;}
+@keyframes glowPulse{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.2);opacity:1}}
+
+.game-title{font-size:3.6rem;font-weight:900;color:var(--gold);text-shadow:0 0 50px rgba(201,169,110,0.5),0 0 100px rgba(201,169,110,0.2);letter-spacing:.18em;margin-bottom:.5rem;animation:fadeDown 2s ease;z-index:2;}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-40px)}to{opacity:1;transform:translateY(0)}}
+
+.game-subtitle{font-size:1rem;color:var(--text-dim);letter-spacing:.35em;margin-bottom:3.5rem;animation:fadeDown 2s ease .4s both;z-index:2;}
+
+.btn-menu{font-family:'Noto Serif SC',serif;font-size:1.15rem;color:var(--text-bright);background:rgba(20,20,24,.65);border:1px solid rgba(201,169,110,.25);padding:.75rem 3.5rem;cursor:pointer;letter-spacing:.2em;transition:all .35s;backdrop-filter:blur(6px);z-index:2;margin-bottom:.7rem;}
+.btn-menu:hover{border-color:var(--gold);background:rgba(201,169,110,.08);box-shadow:0 0 30px rgba(201,169,110,.15);transform:translateY(-2px);}
+
+.menu-btns{display:flex;flex-direction:column;align-items:center;gap:.7rem;animation:fadeDown 2s ease .8s both;z-index:2;}
+.title-ver{position:absolute;bottom:2rem;color:var(--text-dim);font-size:.7rem;letter-spacing:.2em;opacity:.5;}
+
+/* ===== 游戏主场景 ===== */
+#scene-game .bg-img{transition:background-image 1.5s ease;}
+
+/* ===== 肖像 ===== */
+.portrait{position:absolute;bottom:0;z-index:15;pointer-events:none;transition:all 1s ease;}
+.portrait.left{left:3%;max-height:60vh;transform:translateX(-120px);opacity:0;}
+.portrait.left.show{transform:translateX(0);opacity:1;}
+.portrait.right{right:3%;max-height:60vh;transform:translateX(120px);opacity:0;}
+.portrait.right.show{transform:translateX(0);opacity:1;}
+.portrait.center{left:50%;max-height:65vh;transform:translate(-50%,60px);opacity:0;}
+.portrait.center.show{transform:translate(-50%,0);opacity:1;}
+.portrait img{max-height:55vh;filter:drop-shadow(0 0 25px rgba(0,0,0,.6));}
+
+/* ===== 对话框 ===== */
+.dialogue-layer{position:absolute;bottom:0;left:0;width:100%;z-index:20;}
+
+.dialogue-frame{margin:0 2rem 1.5rem;background:linear-gradient(180deg,rgba(10,10,14,.93),rgba(15,15,22,.97));border:1px solid rgba(201,169,110,.18);border-radius:4px;padding:1.3rem 1.8rem;backdrop-filter:blur(12px);box-shadow:0 -25px 70px rgba(0,0,0,.55);cursor:pointer;min-height:110px;position:relative;}
+
+.speaker-tag{font-size:.95rem;font-weight:700;color:var(--gold-light);letter-spacing:.1em;margin-bottom:.55rem;display:flex;align-items:center;gap:.5rem;}
+.speaker-tag::before{content:'';display:inline-block;width:7px;height:7px;background:var(--gold);border-radius:50%;box-shadow:0 0 8px var(--gold);}
+
+.dialogue-content{font-size:1.1rem;line-height:2;color:var(--text-main);letter-spacing:.05em;min-height:2.5rem;}
+.dialogue-content .cursor{animation:blinks .8s infinite;color:var(--gold);font-weight:bold;}
+@keyframes blinks{0%,100%{opacity:1}50%{opacity:0}}
+
+.dialogue-hint{position:absolute;right:1.5rem;bottom:.6rem;color:var(--text-dim);font-size:.75rem;animation:hintPulse 1.8s infinite;pointer-events:none;}
+@keyframes hintPulse{0%,100%{opacity:.25}50%{opacity:.8}}
+
+/* ===== 进入记忆按钮 ===== */
+.enter-memory-btn-wrap{position:absolute;bottom:170px;left:50%;transform:translateX(-50%);z-index:25;opacity:0;pointer-events:none;transition:opacity .5s;text-align:center;}
+.enter-memory-btn-wrap.on{opacity:1;pointer-events:auto;}
+
+.btn-enter-memory{font-family:'Noto Serif SC',serif;font-size:1.2rem;color:var(--gold);background:rgba(10,10,16,.8);border:2px solid var(--gold);padding:1rem 3rem;cursor:pointer;letter-spacing:.15em;transition:all .4s;animation:enterPulse 2.5s infinite;}
+.btn-enter-memory:hover{background:rgba(201,169,110,.15);box-shadow:0 0 40px rgba(201,169,110,.25);transform:scale(1.05);}
+@keyframes enterPulse{0%,100%{box-shadow:0 0 10px rgba(201,169,110,.1)}50%{box-shadow:0 0 30px rgba(201,169,110,.3)}}
+
+.enter-memory-desc{font-size:.8rem;color:var(--text-dim);margin-top:.5rem;letter-spacing:.08em;}
+
+/* ===== 记忆探索覆层 ===== */
+.memory-overlay{position:absolute;top:0;left:0;width:100%;height:100%;z-index:40;background:radial-gradient(ellipse at center,rgba(6,5,16,.88),rgba(0,0,0,.97));opacity:0;pointer-events:none;transition:opacity 1.2s;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.memory-overlay.on{opacity:1;pointer-events:auto;}
+
+/* 记忆场景面板 */
+.memory-scene-panel{width:88%;max-width:760px;text-align:center;opacity:0;transform:translateY(20px);transition:all .8s;}
+.memory-scene-panel.show{opacity:1;transform:translateY(0);}
+
+.scene-progress{display:flex;justify-content:center;gap:12px;margin-bottom:1.2rem;}
+.scene-dot{width:10px;height:10px;border-radius:50%;background:rgba(201,169,110,.15);border:1px solid rgba(201,169,110,.2);transition:all .5s;}
+.scene-dot.active{background:var(--gold);border-color:var(--gold-light);box-shadow:0 0 10px var(--gold);}
+.scene-dot.done{background:rgba(201,169,110,.4);border-color:var(--gold-dark);}
+
+.scene-title{font-size:1.4rem;color:var(--gold);letter-spacing:.12em;margin-bottom:1rem;text-shadow:0 0 20px rgba(201,169,110,.2);}
+
+.scene-setting{font-size:.85rem;color:var(--gold-light);font-style:italic;margin-bottom:1.8rem;line-height:1.8;letter-spacing:.05em;background:rgba(10,10,18,.6);padding:.8rem 1.2rem;border-left:2px solid var(--gold-dark);}
+
+.scene-narrative{font-size:1.05rem;color:var(--text-main);line-height:2.1;letter-spacing:.05em;margin-bottom:2rem;text-align:justify;padding:0 .5rem;min-height:120px;max-height:300px;overflow-y:auto;}
+
+.scene-decision{font-size:.9rem;color:var(--gold-light);margin-bottom:1.8rem;letter-spacing:.06em;}
+
+/* 三选项按钮 */
+.action-choices{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;}
+.action-btn{font-family:'Noto Serif SC',serif;flex:1;min-width:160px;max-width:240px;background:rgba(15,15,25,.85);border:1px solid rgba(201,169,110,.2);padding:1rem;cursor:pointer;text-align:center;transition:all .4s;border-radius:3px;color:var(--text-main);font-size:.9rem;letter-spacing:.06em;}
+.action-btn:hover{border-color:var(--gold);background:rgba(201,169,110,.1);box-shadow:0 0 25px rgba(201,169,110,.12);transform:translateY(-3px);}
+.action-btn .action-icon{font-size:1.5rem;display:block;margin-bottom:.4rem;}
+.action-btn .action-label{font-weight:700;color:var(--gold-light);display:block;margin-bottom:.3rem;}
+.action-btn .action-desc{font-size:.75rem;color:var(--text-dim);line-height:1.5;}
+
+/* 结果展示 */
+.scene-result{font-size:1.05rem;color:var(--text-main);line-height:2;letter-spacing:.05em;margin:2rem 0;text-align:justify;animation:fadeIn .8s;opacity:0;transform:translateY(10px);transition:all .8s;max-height:280px;overflow-y:auto;padding-right:.5rem;}
+.scene-result.show{opacity:1;transform:translateY(0);}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+.btn-continue{font-family:'Noto Serif SC',serif;font-size:.95rem;color:var(--text-bright);background:rgba(201,169,110,.1);border:1px solid rgba(201,169,110,.3);padding:.6rem 2.5rem;cursor:pointer;letter-spacing:.1em;transition:all .3s;margin-top:.8rem;}
+.btn-continue:hover{border-color:var(--gold);background:rgba(201,169,110,.18);box-shadow:0 0 20px rgba(201,169,110,.15);}
+
+/* 提示文字 */
+.typing-indicator{color:var(--gold-dark);font-size:.8rem;animation:hintPulse 1.8s infinite;margin-top:1rem;}
+
+/* ===== HUD ===== */
+.hud{position:absolute;top:.8rem;left:.8rem;z-index:30;display:flex;flex-direction:column;gap:.35rem;opacity:0;transition:opacity .5s;}
+.hud.on{opacity:1;}
+
+.hud-row{display:flex;align-items:center;gap:.5rem;background:rgba(10,10,14,.7);border:1px solid rgba(201,169,110,.15);padding:.3rem .7rem;border-radius:3px;backdrop-filter:blur(5px);}
+.hud-label{font-size:.72rem;color:var(--gold-dark);letter-spacing:.1em;}
+.hud-val{font-size:.78rem;color:var(--text-bright);font-weight:500;}
+
+.emotion-grid{display:flex;flex-wrap:wrap;gap:4px;max-width:240px;}
+.emotion-cell{width:42px;height:20px;border:1px solid rgba(201,169,110,.15);display:flex;align-items:center;justify-content:center;font-size:.55rem;color:rgba(255,255,255,.15);background:rgba(10,10,14,.5);transition:all .5s;border-radius:2px;}
+.emotion-cell.got{background:rgba(201,169,110,.2);border-color:var(--gold);color:var(--gold);text-shadow:0 0 6px var(--gold);}
+
+.hud-menu{position:absolute;top:.8rem;right:.8rem;z-index:30;display:flex;gap:.5rem;opacity:0;transition:opacity .5s;}
+.hud-menu.on{opacity:1;}
+.hud-btn{font-family:'Noto Serif SC',serif;font-size:.75rem;color:var(--text-dim);background:rgba(10,10,14,.7);border:1px solid rgba(201,169,110,.15);padding:.4rem .8rem;cursor:pointer;letter-spacing:.08em;transition:all .3s;backdrop-filter:blur(5px);}
+.hud-btn:hover{color:var(--gold);border-color:var(--gold);}
+
+/* ===== 全屏面板 ===== */
+.full-panel{position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(5,5,8,.94);z-index:50;display:flex;flex-direction:column;align-items:center;padding:2rem;overflow-y:auto;opacity:0;pointer-events:none;transition:opacity .4s;}
+.full-panel.on{opacity:1;pointer-events:auto;}
+.full-panel h2{color:var(--gold);font-size:1.6rem;letter-spacing:.15em;margin-bottom:1.5rem;}
+.panel-close{font-family:'Noto Serif SC',serif;margin-top:1.5rem;color:var(--text-dim);background:transparent;border:1px solid rgba(201,169,110,.25);padding:.5rem 1.8rem;cursor:pointer;letter-spacing:.1em;transition:all .3s;}
+.panel-close:hover{color:var(--gold);border-color:var(--gold);}
+
+.mem-card{width:100%;max-width:620px;background:rgba(20,20,28,.75);border:1px solid rgba(201,169,110,.18);padding:1.2rem 1.5rem;margin-bottom:.8rem;position:relative;}
+.mem-card .mem-badge{position:absolute;top:-9px;right:1rem;font-size:.7rem;color:var(--gold);background:var(--bg-dark);padding:.15rem .7rem;border:1px solid rgba(201,169,110,.25);}
+.mem-card .mem-owner{font-size:.85rem;color:var(--text-dim);margin-bottom:.3rem;}
+.mem-card .mem-title{font-size:1.05rem;color:var(--text-bright);font-weight:700;margin-bottom:.5rem;}
+.mem-card .mem-text{font-size:.85rem;color:var(--text-dim);line-height:1.7;max-height:120px;overflow-y:auto;}
+
+.save-slot{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:620px;background:rgba(20,20,28,.75);border:1px solid rgba(201,169,110,.18);padding:.8rem 1.3rem;margin-bottom:.5rem;}
+.save-slot.blank{opacity:.45;}
+.save-info{display:flex;flex-direction:column;gap:.2rem;}
+.save-scene{font-size:.85rem;color:var(--text-bright);}
+.save-when{font-size:.7rem;color:var(--text-dim);}
+.slot-btn{font-family:'Noto Serif SC',serif;font-size:.72rem;color:var(--text-dim);background:transparent;border:1px solid rgba(201,169,110,.2);padding:.3rem .7rem;cursor:pointer;transition:all .3s;margin-left:.3rem;}
+.slot-btn:hover{color:var(--gold);border-color:var(--gold);}
+
+/* ===== 结局 ===== */
+.ending-wrap{position:absolute;top:0;left:0;width:100%;height:100%;z-index:55;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,10,16,.75),rgba(0,0,0,.95));opacity:0;pointer-events:none;transition:opacity 2s;}
+.ending-wrap.on{opacity:1;pointer-events:auto;}
+.ending-icon{font-size:3rem;margin-bottom:1rem;}
+.ending-title{font-size:2.2rem;color:var(--gold);letter-spacing:.2em;margin-bottom:1rem;text-shadow:0 0 50px rgba(201,169,110,.35);}
+.ending-desc{font-size:1rem;color:var(--text-main);max-width:580px;text-align:center;line-height:2;letter-spacing:.06em;margin-bottom:2.5rem;}
+.ending-sub{font-size:.85rem;color:var(--text-dim);margin-bottom:.5rem;}
+
+/* ===== 渐隐 ===== */
+.fade{position:fixed;top:0;left:0;width:100%;height:100%;background:#000;z-index:100;pointer-events:none;opacity:0;transition:opacity .8s;}
+.fade.on{opacity:1;}
+
+/* 加载提示 */
+.loading-indicator{position:absolute;bottom:140px;left:50%;transform:translateX(-50%);color:var(--gold-dark);font-size:.8rem;z-index:26;letter-spacing:.1em;opacity:0;transition:opacity .3s;}
+.loading-indicator.show{opacity:1;animation:hintPulse 1.2s infinite;}
+
+/* 响应式 */
+@media(max-width:768px){
+  .game-title{font-size:2rem;}.game-subtitle{font-size:.75rem;}.btn-menu{font-size:.9rem;padding:.6rem 2rem;}
+  .dialogue-frame{margin:0 .8rem 1rem;padding:1rem 1.1rem;}.dialogue-content{font-size:.9rem;}
+  .memory-scene-panel{width:94%;}
+  .action-choices{flex-direction:column;align-items:center;}
+  .action-btn{max-width:100%;width:100%;}
+  .scene-title{font-size:1.1rem;}
+  .scene-narrative{font-size:.9rem;line-height:1.8;}
+  .enter-memory-btn-wrap{bottom:140px;}
+  .portrait.left{left:-15%;max-height:40vh;}.portrait.right{right:-15%;max-height:40vh;}
+}
+</style>
+</head>
+<body>
+<div id="game-root">
+
+<!-- 渐隐 -->
+<div class="fade" id="fade"></div>
+
+<!-- ====== 标题画面 ====== -->
+<div class="scene on" id="scene-title">
+  <div class="bg-img"></div><div class="bg-vignette"></div>
+  <div class="title-wrap">
+    <div class="title-glow"></div>
+    <div class="game-title">忘川典当行</div>
+    <div class="game-subtitle">—— 进入记忆，改变命运 ——</div>
+    <div class="menu-btns">
+      <button class="btn-menu" onclick="G.start()">踏入当铺</button>
+      <button class="btn-menu" onclick="G.showSave()">继续前缘</button>
+    </div>
+  </div>
+  <div class="title-ver">AI实时叙事游戏 v3.0 · 进入记忆</div>
+</div>
+
+<!-- ====== 游戏主场景 ====== -->
+<div class="scene" id="scene-game">
+  <div class="bg-img" id="main-bg"></div><div class="bg-vignette"></div>
+
+  <!-- 立绘 -->
+  <div class="portrait left" id="portrait-left"></div>
+  <div class="portrait right" id="portrait-right"></div>
+  <div class="portrait center" id="portrait-center"></div>
+
+  <!-- HUD -->
+  <div class="hud" id="hud">
+    <div class="hud-row"><span class="hud-label">情感</span><span class="hud-val" id="hud-emotions">0/10</span></div>
+    <div class="hud-row"><span class="hud-label">记忆</span><span class="hud-val" id="hud-memories">0</span></div>
+    <div class="emotion-grid" id="emotion-grid"></div>
+  </div>
+
+  <!-- 菜单按钮 -->
+  <div class="hud-menu" id="hud-menu">
+    <button class="hud-btn" onclick="G.showSave()">存档</button>
+    <button class="hud-btn" onclick="G.showVault()">记忆库房</button>
+  </div>
+
+  <!-- 对话框 -->
+  <div class="dialogue-layer" id="dialogue-layer">
+    <div class="dialogue-frame" id="dialogue-frame">
+      <div class="speaker-tag" id="speaker"></div>
+      <div class="dialogue-content" id="d-text"></div>
+      <div class="dialogue-hint" id="d-hint">点击继续</div>
+    </div>
+  </div>
+
+  <!-- 进入记忆按钮 -->
+  <div class="enter-memory-btn-wrap" id="enter-memory-wrap">
+    <button class="btn-enter-memory" id="btn-enter-memory" onclick="G.enterMemory()">🌊 进入记忆</button>
+    <div class="enter-memory-desc">踏入这段记忆——你可以改变它，也可以只是旁观</div>
+  </div>
+
+  <!-- 加载指示器 -->
+  <div class="loading-indicator" id="loading">AI正在生成剧情...</div>
+
+  <!-- 记忆探索覆层 -->
+  <div class="memory-overlay" id="memory-overlay">
+    <div class="memory-scene-panel" id="memory-panel">
+      <!-- 场景进度 -->
+      <div class="scene-progress" id="scene-progress"></div>
+
+      <!-- 场景标题 -->
+      <div class="scene-title" id="mem-scene-title"></div>
+
+      <!-- 场景氛围 -->
+      <div class="scene-setting" id="mem-setting"></div>
+
+      <!-- 场景叙事 -->
+      <div class="scene-narrative" id="mem-narrative"></div>
+
+      <!-- 抉择点 -->
+      <div class="scene-decision" id="mem-decision"></div>
+
+      <!-- 操作选择 -->
+      <div class="action-choices" id="action-choices"></div>
+
+      <!-- 操作结果 -->
+      <div class="scene-result" id="mem-result"></div>
+
+      <!-- 继续按钮 -->
+      <div id="mem-continue-wrap" style="display:none;text-align:center;">
+        <button class="btn-continue" id="btn-mem-continue" onclick="G.nextScene()">继续 →</button>
+      </div>
+
+      <!-- 等待提示 -->
+      <div class="typing-indicator" id="mem-typing" style="display:none;">AI正在编织命运...</div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 记忆库房面板 ====== -->
+<div class="full-panel" id="panel-vault">
+  <h2>记忆库房</h2>
+  <div id="vault-content"></div>
+  <button class="panel-close" onclick="G.closePanels()">关闭库房</button>
+</div>
+
+<!-- ====== 存档面板 ====== -->
+<div class="full-panel" id="panel-save">
+  <h2 id="save-title">存档</h2>
+  <div id="save-content"></div>
+  <button class="panel-close" onclick="G.closePanels()">关闭</button>
+</div>
+
+<!-- ====== 结局画面 ====== -->
+<div class="ending-wrap" id="ending">
+  <div class="ending-icon" id="ending-icon"></div>
+  <div class="ending-title" id="ending-title"></div>
+  <div class="ending-desc" id="ending-desc"></div>
+  <div class="ending-sub" id="ending-sub"></div>
+  <button class="btn-menu" onclick="G.backToTitle()">返回标题</button>
+</div>
+
+</div>
+
+<script>
+// ================================================================
+//  忘川典当行 v3.0 - AI实时剧情 · 进入记忆
+//  玩家进入客人记忆，体验场景，做出选择，改变或旁观。
+// ================================================================
+
+const EMOTIONS = [
+  { id:'joy', name:'喜悦', icon:'😊' },
+  { id:'sorrow', name:'悲伤', icon:'😢' },
+  { id:'anger', name:'愤怒', icon:'😡' },
+  { id:'fear', name:'恐惧', icon:'😨' },
+  { id:'longing', name:'思念', icon:'💭' },
+  { id:'guilt', name:'愧疚', icon:'😔' },
+  { id:'envy', name:'嫉妒', icon:'😒' },
+  { id:'obsess', name:'执念', icon:'🔥' },
+  { id:'lonely', name:'孤独', icon:'🌙' },
+  { id:'attach', name:'眷恋', icon:'💕' }
+];
+
+/* ========== API 辅助 ========== */
+async function api(endpoint, data={}) {
+  const resp = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  });
+  if (!resp.ok) throw new Error(`API ${endpoint} 失败`);
+  return resp.json();
+}
+
+/* ========== 游戏核心 ========== */
+const G = {
+  state: {
+    scene: 'title',
+    emotions: [],       // 已收集的情感id
+    memories: [],       // 已收纳的记忆记录
+    allNPCs: [],        // 所有到访过的NPC
+    allChoices: [],     // 所有玩家的选择记录 [{action, impact, scene, npc, emotion}]
+    guestsOutcomes: [], // 每个客人的结局
+    currentNPC: null,
+    currentMemory: '',  // 当前记忆文本
+    currentScenes: [],
+    currentSceneIdx: 0,
+    totalScenes: 0,
+    dialogueLines: [],
+    dialogueIdx: 0,
+    isTyping: false,
+    showingChoices: false,
+    memoryResultShown: false,
+    paused: false,
+    gameStarted: false,
+  },
+
+  scenes: {
+    interior: 'assets/dark_fantasy_Chinese_style_paw_2026-06-12T09-32-57.png',
+    street: 'assets/ancient_Chinese_street_at_nigh_2026-06-12T09-37-22.png',
+    river: 'assets/mystical_river_of_forgotten_me_2026-06-12T09-37-19.png',
+  },
+
+  init() {
+    document.addEventListener('keydown', e => {
+      if ((e.key==' '||e.key=='Enter') && !this.state.showingChoices && !this.state.paused && this.state.gameStarted) {
+        e.preventDefault(); this.advance();
+      }
+      if (e.key=='Escape') this.closePanels();
+    });
+    document.getElementById('dialogue-frame').addEventListener('click', () => {
+      if (!this.state.showingChoices && !this.state.paused && this.state.gameStarted) this.advance();
+    });
+    this.buildEmotionGrid();
+  },
+
+  buildEmotionGrid() {
+    const grid = document.getElementById('emotion-grid');
+    grid.innerHTML = EMOTIONS.map(e =>
+      `<div class="emotion-cell" id="ecell-${e.id}" title="${e.name}">${e.icon}</div>`
+    ).join('');
+  },
+
+  updateEmotionGrid() {
+    EMOTIONS.forEach(e => {
+      const cell = document.getElementById('ecell-'+e.id);
+      if (cell) {
+        cell.classList.toggle('got', this.state.emotions.includes(e.id));
+      }
+    });
+  },
+
+  setScene(id) {
+    document.querySelectorAll('.scene').forEach(s=>s.classList.remove('on'));
+    const el = document.getElementById('scene-'+id);
+    if (el) el.classList.add('on');
+    this.state.scene = id;
+  },
+
+  setBG(url) {
+    document.getElementById('main-bg').style.backgroundImage = `url('${url}')`;
+  },
+
+  showHUD() { document.getElementById('hud').classList.add('on'); document.getElementById('hud-menu').classList.add('on'); },
+  hideHUD() { document.getElementById('hud').classList.remove('on'); document.getElementById('hud-menu').classList.remove('on'); },
+  updateHUD() {
+    document.getElementById('hud-emotions').textContent = `${this.state.emotions.length}/10`;
+    document.getElementById('hud-memories').textContent = this.state.memories.length;
+    this.updateEmotionGrid();
+  },
+
+  showPortrait(side, imgSrc) {
+    ['left','right','center'].forEach(s=>{
+      const el=document.getElementById('portrait-'+s);
+      el.classList.remove('show'); el.innerHTML='';
+    });
+    if (!side) return;
+    const el = document.getElementById('portrait-'+side);
+    el.innerHTML = `<img src="${imgSrc}" alt="NPC">`;
+    setTimeout(()=>el.classList.add('show'),60);
+  },
+  hidePortrait() {
+    ['left','right','center'].forEach(s=>{
+      document.getElementById('portrait-'+s).classList.remove('show');
+    });
+  },
+
+  setLoading(show) {
+    document.getElementById('loading').classList.toggle('show', show);
+  },
+
+  fade(time=700) {
+    return new Promise(r=>{
+      const f=document.getElementById('fade');
+      f.classList.add('on');
+      setTimeout(()=>{f.classList.remove('on');setTimeout(r,350);},time);
+    });
+  },
+
+  // ========== 开始游戏 ==========
+  async start() {
+    this.state.gameStarted = true;
+    this.state.emotions = [];
+    this.state.memories = [];
+    this.state.allNPCs = [];
+    this.state.allChoices = [];
+    this.state.guestsOutcomes = [];
+    await this.fade(600);
+    this.setScene('game');
+    this.setBG(this.scenes.interior);
+    this.showHUD();
+    this.hidePortrait();
+    this.updateHUD();
+    document.getElementById('enter-memory-wrap').classList.remove('on');
+    document.getElementById('memory-overlay').classList.remove('on');
+    await this.playOpening();
+  },
+
+  // ========== 开场 ==========
+  async playOpening() {
+    const lines = [
+      { speaker:'旁白', text:'你睁开眼。面前是一张紫檀木柜台，烛火幽幽。' },
+      { speaker:'旁白', text:'你忘了自己是谁。只知道魂魄被一道执念困在这里——忘川典当行。你是它的掌柜。' },
+      { speaker:'旁白', text:'想转世，得先集齐十种情感记忆。但这次不行典当——你得踏进每位客人的记忆里，亲历那段往事。' },
+      { speaker:'旁白', text:'在记忆中，你可以伸手改变命运，可以静静旁观，也可以走到那人身边，说几句话。每次选择都会有代价——结果可能是好的，也可能是坏的。' },
+      { speaker:'旁白', text:'烛火一闪。门帘被掀开——今晚的第一位客人，到了。' },
+    ];
+    await this.playLines(lines);
+    await this.spawnNPC();
+  },
+
+  // ========== 生成NPC专属对话 ==========
+  buildNPCDialogue(npc, side, img) {
+    const npcName = npc.name;
+    const personality = npc.personality || {};
+    const traits = personality.traits || [];
+    const speech = personality.speech_style || '';
+
+    // 根据性格生成独一无二的打招呼方式
+    const greetings = {
+      '沈听澜': { line: `（用手轻轻推了一下镜框，扫视着烛火幽微的当铺）这地方……和我想的不太一样。我听说这里可以让一个人回到记忆里去——是真的吗？`, reply: '（推了推镜框）是。告诉我，你想回到哪天？' },
+      '纪落梅': { line: `（站在门口先扫了一遍整个房间——那是急诊护士的职业习惯：确认环境安全。然后才迈进来）你好。我找来这里……是因为有个夜晚，我在抢救室里没有把人救回来。三年了。我还想再试一次。`, reply: '（看向她的手——那双握过无数注射器的手）你想回到那个夜晚？' },
+      '萧逢春': { line: `（推门进来的时候门帘被他揉成了一团——他力气太大了，下手没轻没重）掌柜的！你这地方真不好找。巷口那个卖烤红薯的给我指的路——说岔了三次。你说你这里能回记忆里——那我问一句：火场能回去吗？`, reply: '（看着他左臂上的烧伤疤痕）火场……你要回去见谁？' },
+      '裴知遥': { line: `（进门的时候带进来一股泥土和旧草混合的味道。他的脚步很轻，像生怕踩碎了什么）坐在这里的应该都是活人吧。我在墓园守了三十年，都快忘记怎么跟活人说话了。（停顿了很久）三十年。我想回三十年之前。`, reply: '墓园守了三十年——你想回哪一天？' },
+      '容未晚': { line: `（拢了拢围巾——那条蓝白渐变的围巾，针脚不太整齐）这里的烛火……让我想起山里教室的炉子。我以前支过教——有个学生，唱歌很好听。后来她搬走了。我一直在等她。（声音很轻，像怕惊扰一个音符）你能让我回到那年的山上吗？`, reply: '她在等你——还是你在等她？' },
+      '时忘归': { line: `（走进来时带进来一阵薄荷烟和潮湿夜风混合的气味。她围了一条暗红色的丝巾，耳环只有一只）我通常这个点对着话筒说话——对着一个真的人说话，反而有点不习惯。你是掌柜？有人跟我说——你这里可以让人回到记忆里，改变一些事。是真的吗？`, reply: '（看着那只空耳洞）你的声音在夜里陪过很多人。今晚——你想回到哪个夜里？' },
+      '孟枕书': { line: `（腋下夹着头盔，进门就在脚边轻轻点着——那是等红灯时养成的习惯。他先快速扫了一圈房间）不好意思——刚送完最后几单，工服还没换。你这儿是……那个传说中能回到记忆里的店吧？我有个事——想了很久了。`, reply: '（看着他头盔上那张小孩画的贴纸）你这份工跑了多久了？你想回到哪一天？' },
+      '白扶摇': { line: `（进门第一件事是端详屋内的光线——右手在空中比划着，像在丈量暗部和亮部。她的围裙上全是颜料。打量了一圈才开口）光线不错。你这儿有西南朝向的窗户吧——傍晚的时候。我在找一道光。（突然转过头看你）不是比喻——是真的光。二〇二一年九月八日傍晚六点零三分的光。你能带我回到那个时间吗？`, reply: '（看着她的手指——洗不掉的颜料已经成了皮肤的一部分）一道光？在什么地方看到的？' },
+      '晏照眠': { line: `（带进来一股凛冽的海腥味——不是难闻的腥，是海风、鱼鳞、旧木头混在一起的辽阔的味道。他先嗅了嗅空气，然后把一双被缆绳勒了几十年的手背在身后）嗯。你这个铺子——有点干。跟海边上不一样。（沉默了很久）有人跟我讲——你这里能让人回到记忆里。二十五年前的码头——能回到吗？`, reply: '（感受着那股海腥味）二十五年前的码头——你在等谁？还是在躲谁？' },
+      '苏念卿': { line: `（在门口先弯腰，从随身的布袋里取出一个小小的玻璃瓶——瓶子里是一枝干了的薰衣草，放在门槛边。然后才迈进来）不好意思，习惯了。花店打烊以后我会在门口放一束花。你这里不需要花——但我想，万一你也需要呢？（抬头微笑）我叫苏念卿。开花店的。我想回十年前——回到一个傍晚。`, reply: '（看着那瓶干薰衣草）十年前——有个人跟你说了什么？' },
+    };
+
+    const greet = greetings[npcName] || {
+      line: `${npc.name}慢慢走了进来：「我是${npc.occupation}——干了半辈子了。最近总是梦见以前的事……」`,
+      reply: '说来听听。也许我能帮你回到那段记忆里。'
+    };
+
+    const reason = npc.reason || '';
+    const lines = [
+      { speaker:'旁白', text:`${npc.appearance}` },
+      { speaker:npcName, text: greet.line, portrait:{side, img} },
+      { speaker:'你', text: greet.reply },
+    ];
+
+    // 如果reason内容很丰富，就直接用它作为第三句
+    if (reason && reason.length > 20) {
+      lines.push({
+        speaker: npcName,
+        text: reason,
+        portrait: {side, img}
+      });
+    }
+
+    lines.push(
+      { speaker:'你', text:'我可以带你进入那段记忆——不是站在外面看，是走进去。你想改变什么，或者什么都不改变——都由你。你准备好了吗？' },
+    );
+    return lines;
+  },
+
+  // ========== 生成 NPC ==========
+  async spawnNPC() {
+    this.setLoading(true);
+    try {
+      const npc = await api('/api/generate-npc', {
+        exclude_emotion_ids: this.state.emotions
+      });
+      this.state.currentNPC = npc;
+      this.state.allNPCs.push({...npc, time: new Date().toLocaleString()});
+
+      const side = Math.random() > 0.5 ? 'left' : 'right';
+      const img = npc.portrait || 'assets/mysterious_female_NPC_characte_2026-06-12T09-36-49.png';
+
+      const lines = this.buildNPCDialogue(npc, side, img);
+      await this.playLines(lines);
+      this.showEnterMemoryButton();
+    } catch(e) {
+      console.error('NPC生成失败:', e);
+      this.setLoading(false);
+      // 防御：如果API挂了，恢复对话框让用户重试
+      document.getElementById('dialogue-layer').style.display = 'block';
+      this.state.dialogueLines = [
+        { speaker:'旁白', text:'……奇怪。门帘掀开了，但没有人进来。也许再等一等？' },
+        { speaker:'旁白', text:'（尝试刷新页面，或检查后端服务是否正常。）' },
+      ];
+      this.state.dialogueIdx = 0;
+      this.showCurrentLine();
+    }
+    this.setLoading(false);
+  },
+
+  showEnterMemoryButton() {
+    // 隐藏对话框，让进入记忆按钮独占交互
+    document.getElementById('dialogue-layer').style.display = 'none';
+    const wrap = document.getElementById('enter-memory-wrap');
+    wrap.classList.add('on');
+    this.state.showingChoices = true;
+    setTimeout(() => {
+      document.getElementById('btn-enter-memory').focus();
+    }, 300);
+  },
+
+  hideEnterMemoryButton() {
+    document.getElementById('enter-memory-wrap').classList.remove('on');
+    this.state.showingChoices = false;
+  },
+
+  // ========== 进入记忆 ==========
+  async enterMemory() {
+    const npc = this.state.currentNPC;
+    this.hideEnterMemoryButton();
+    document.getElementById('dialogue-layer').style.display = 'none';
+
+    // 生成记忆文本
+    this.setLoading(true);
+    let memoryData;
+    try {
+      memoryData = await api('/api/generate-memory', { npc });
+    } catch(e) {
+      console.error('记忆生成失败:', e);
+    }
+    this.state.currentMemory = memoryData ? memoryData.memory : '';
+
+    // 生成互动场景
+    let scenesData;
+    try {
+      scenesData = await api('/api/generate-scenes', {
+        npc, memory: this.state.currentMemory
+      });
+    } catch(e) {
+      console.error('场景生成失败:', e);
+      this.setLoading(false);
+      return;
+    }
+    this.setLoading(false);
+
+    this.state.currentScenes = scenesData.scenes;
+    this.state.currentSceneIdx = 0;
+    this.state.totalScenes = scenesData.total_scenes;
+    this.state.memoryResultShown = false;
+
+    // 显示记忆覆层
+    await this.fade(500);
+    document.getElementById('memory-overlay').classList.add('on');
+    this.setBG(this.scenes.river);
+
+    // 构建进度点
+    const progressDots = document.getElementById('scene-progress');
+    progressDots.innerHTML = Array.from({length: this.state.totalScenes}, (_,i) =>
+      `<div class="scene-dot ${i===0?'active':''}" id="dot-${i}"></div>`
+    ).join('');
+
+    // 显示第一幕
+    this.showMemoryScene(0);
+  },
+
+  showMemoryScene(idx) {
+    const scenes = this.state.currentScenes;
+    if (idx >= scenes.length) {
+      this.exitMemory();
+      return;
+    }
+
+    this.state.currentSceneIdx = idx;
+    this.state.memoryResultShown = false;
+
+    const scene = scenes[idx];
+    const panel = document.getElementById('memory-panel');
+
+    // 先隐藏
+    panel.classList.remove('show');
+    document.getElementById('mem-result').classList.remove('show');
+    document.getElementById('mem-continue-wrap').style.display = 'none';
+    document.getElementById('mem-typing').style.display = 'none';
+
+    // 更新进度点
+    for (let i=0; i<this.state.totalScenes; i++) {
+      const dot = document.getElementById('dot-'+i);
+      if (dot) {
+        dot.className = 'scene-dot';
+        if (i < idx) dot.classList.add('done');
+        if (i === idx) dot.classList.add('active');
+      }
+    }
+
+    // 填充内容
+    document.getElementById('mem-scene-title').textContent = scene.scene_title || '';
+    document.getElementById('mem-setting').textContent = scene.setting || '';
+    document.getElementById('mem-narrative').textContent = scene.scene_desc || '';
+    document.getElementById('mem-decision').textContent = scene.decision_point || '';
+
+    // 生成操作按钮
+    const actionsDiv = document.getElementById('action-choices');
+    const options = scene.options || [];
+    actionsDiv.innerHTML = options.map(opt => `
+      <button class="action-btn" onclick="G.doMemoryAction('${opt.id}')">
+        <span class="action-icon">${opt.label.split(' ')[0]}</span>
+        <span class="action-label">${opt.label.replace(/^[^\s]+\s/, '')}</span>
+        <span class="action-desc">${opt.desc}</span>
+      </button>
+    `).join('');
+
+    // 显示面板
+    setTimeout(() => panel.classList.add('show'), 100);
+  },
+
+  // ========== 在记忆中执行操作 ==========
+  async doMemoryAction(action) {
+    const npc = this.state.currentNPC;
+    const scene = this.state.currentScenes[this.state.currentSceneIdx];
+
+    // 隐藏操作按钮
+    document.getElementById('action-choices').innerHTML = '';
+    document.getElementById('mem-typing').style.display = 'block';
+
+    let result;
+    try {
+      result = await api('/api/process-action', {
+        action,
+        scene,
+        npc,
+        scene_index: this.state.currentSceneIdx,
+        total_scenes: this.state.totalScenes,
+      });
+    } catch(e) {
+      console.error('操作处理失败:', e);
+      document.getElementById('mem-typing').style.display = 'none';
+      return;
+    }
+
+    document.getElementById('mem-typing').style.display = 'none';
+
+    // 记录选择
+    this.state.allChoices.push({
+      action,
+      impact: result.impact,
+      scene: scene.scene_title,
+      npc: npc.name,
+      emotion: npc.emotion.id,
+      emotionName: npc.emotion.name,
+    });
+
+    // 显示结果
+    const resultEl = document.getElementById('mem-result');
+    resultEl.textContent = result.text;
+    resultEl.classList.add('show');
+
+    // 显示继续按钮
+    document.getElementById('mem-continue-wrap').style.display = 'block';
+    this.state.memoryResultShown = true;
+
+    // 如果是最后一幕，自动收集情感
+    if (result.is_last_scene && result.emotion_collected) {
+      const emoId = result.emotion_id;
+      if (!this.state.emotions.includes(emoId)) {
+        this.state.emotions.push(emoId);
+      }
+      // 记录客人结局
+      const impact = result.impact || 'changed';
+      this.state.guestsOutcomes.push(impact === 'positive' ? 'healed' : 'scarred');
+
+      this.state.memories.push({
+        npc: npc.name,
+        emotion: emoId,
+        emotionName: result.emotion_name,
+        emoIcon: result.emotion_icon,
+        choices: this.state.allChoices.filter(c => c.npc === npc.name),
+        operation: this.state.allChoices.filter(c=>c.npc===npc.name).map(c=>c.action).join('→'),
+        time: new Date().toLocaleString(),
+      });
+    }
+
+    this.updateHUD();
+  },
+
+  // ========== 进入下一幕 ==========
+  async nextScene() {
+    const nextIdx = this.state.currentSceneIdx + 1;
+    if (nextIdx >= this.state.totalScenes) {
+      await this.exitMemory();
+      return;
+    }
+    this.showMemoryScene(nextIdx);
+  },
+
+  // ========== 退出记忆 ==========
+  async exitMemory() {
+    document.getElementById('memory-overlay').classList.remove('on');
+    await this.fade(700);
+    this.setBG(this.scenes.interior);
+    document.getElementById('dialogue-layer').style.display = 'block';
+
+    // 读档情感收集
+    if (!this.state.emotions.includes(this.state.currentNPC.emotion.id)) {
+      this.state.emotions.push(this.state.currentNPC.emotion.id);
+    }
+    this.updateHUD();
+
+    // 与客人的最终对话
+    await this.playConsolation();
+
+    // 检查是否收集完
+    if (this.state.emotions.length >= 10) {
+      await this.playEnding();
+      return;
+    }
+
+    // 通报进度，生成下一位客人
+    const remaining = 10 - this.state.emotions.length;
+    const interludeLines = [
+      { speaker:'旁白', text:`你感觉到自己的情感记忆正在一块一块地拼合。还需要收集${remaining}种不同的情感。` },
+      { speaker:'旁白', text:'烛火轻轻摇曳。下一位客人，已经在门外等候了。' },
+    ];
+    await this.playLines(interludeLines);
+    await this.spawnNPC();
+  },
+
+  // ========== 最终开解对话 ==========
+  async playConsolation() {
+    const npc = this.state.currentNPC;
+    const npcChoices = this.state.allChoices.filter(c => c.npc === npc.name);
+    const actionsSummary = npcChoices.map(c => ({
+      action: c.action, impact: c.impact
+    }));
+
+    this.setLoading(true);
+    let consolation;
+    try {
+      consolation = await api('/api/generate-consolation', {
+        npc, actions_summary: actionsSummary
+      });
+    } catch(e) {
+      console.error('生成开解对话失败:', e);
+      consolation = {
+        text: `${npc.name}沉默了很久，然后缓缓站起来：「谢谢你。不管怎样——谢谢你带我走这一趟。」`,
+        guest_outcome: 'changed',
+        approach: 'balanced',
+      };
+    }
+    this.setLoading(false);
+
+    const side = Math.random() > 0.5 ? 'left' : 'right';
+    const img = npc.portrait || 'assets/mysterious_female_NPC_characte_2026-06-12T09-36-49.png';
+
+    const outcomeMap = {
+      healed: `${npc.name}看起来和来时不一样了。不是完全放下了——是那段记忆的重量，似乎被什么人分担了一部分。`,
+      changed: `${npc.name}的表情有些复杂。烛火照在ta脸上——那上面的纹路似乎比来时浅了一些。也不一定是好了，但至少和来时不同了。`,
+      scarred: `${npc.name}的眼底还有没散尽的阴影。记忆里的风雨太大了——没有被完全遮住。但ta至少没有转身逃跑。面对过——本身就是一条伤口开始愈合的第一步。`,
+    };
+
+    // 根据NPC名字个性化告别用语
+    const farewells = {
+      '沈听澜': `他走到门口，停了一下。回头看了一眼柜台上的那本《诗经》。然后推了推镜框——说了十七年来最长的一句话。`,
+      '纪落梅': `她站起来。从口袋里掏出了什么——一颗薄荷糖，放在柜台上。不是给自己吃的。然后她走向门帘。`,
+      '萧逢春': `他拿起头盔——那个刻着「周」字的旧头盔。抱在怀里站了一会儿气。然后大步走向门口。门帘被他掀得哗啦响。`,
+      '裴知遥': `他站起来，把那块一直攥在手里的石头放在柜台上。圆润的那一面朝上。然后贴着墙边走向门帘——那是守墓人走路的习惯。`,
+      '容未晚': `她拢了拢围巾，在膝盖上无声地按了几个音符——那是她说了十五年的话。然后起身。走到门口回头笑了一下。`,
+      '时忘归': `她把那条暗红色的丝巾叠好，放在柜台上。然后从口袋里摸出那张折成小方块的歌词——最后看了一眼。起身，走向门口。`,
+      '孟枕书': `他把头盔夹到腋下，掏出手机看了一眼——下一单的取餐提醒。然后抬头笑了笑，嘴角的结痂又裂了一点点。转身往外走的时候，脚还在轻轻点着。`,
+      '白扶摇': `她用拇指和食指在空气里比划了一下——那是握画笔的习惯。然后对着屋里的光线最后看了一眼。转身——围裙上的颜料在烛光里闪了一下。`,
+      '晏照眠': `他站起来，把那块带着盐迹的石头放在柜台上——和海边的那些不同，这块是他在码头上捡的。然后嗅了一下空气。走向门口。`,
+      '苏念卿': `她从随身的布袋里取出那个玻璃瓶——那枝干了的薰衣草。轻轻放在柜台上。「薰衣草干了以后，味道更浓。」然后起身。走到门口，没有回头。紫藤应该在门口等她。`,
+    };
+
+    const lines = [
+      { speaker:'旁白', text: outcomeMap[consolation.guest_outcome] || outcomeMap.changed },
+      { speaker:npc.name, text: consolation.text, portrait:{side, img} },
+      { speaker:'你', text:'（轻声）你已经做得很好了。' },
+      { speaker:'旁白', text: farewells[npc.name] || `${npc.name}转身走向门口。走到门帘前，停了一瞬——似乎想回头，但没有。门帘掀开了，又落下。` },
+    ];
+    await this.playLines(lines);
+  },
+
+  // ========== 对话播放 ==========
+  async playLines(lines) {
+    this.state.dialogueLines = lines;
+    this.state.dialogueIdx = 0;
+    document.getElementById('dialogue-layer').style.display = 'block';
+
+    const firstLine = lines[0];
+    if (firstLine && firstLine.portrait && firstLine.portrait.side) {
+      this.showPortrait(firstLine.portrait.side, firstLine.portrait.img);
+    }
+
+    return new Promise(resolve => {
+      this._resolveNext = resolve;
+      this.showCurrentLine();
+    });
+  },
+
+  showCurrentLine() {
+    const idx = this.state.dialogueIdx;
+    if (idx >= this.state.dialogueLines.length) {
+      if (this._resolveNext) { const r=this._resolveNext; this._resolveNext=null; r(); }
+      return;
+    }
+    const line = this.state.dialogueLines[idx];
+    document.getElementById('speaker').textContent = line.speaker;
+    document.getElementById('d-hint').style.display = 'none';
+
+    if (line.portrait && line.portrait.side) {
+      this.showPortrait(line.portrait.side, line.portrait.img);
+    }
+
+    const textEl = document.getElementById('d-text');
+    this.typeText(textEl, line.text, () => {
+      document.getElementById('d-hint').style.display = 'block';
+    });
+  },
+
+  typeText(el, text, cb) {
+    this.state.isTyping = true;
+    el.innerHTML = '';
+    let i = 0;
+    const t = setInterval(() => {
+      if (i < text.length) {
+        el.innerHTML = text.substring(0, i+1) + '<span class="cursor">|</span>';
+        i++;
+      } else {
+        clearInterval(t);
+        el.textContent = text;
+        this.state.isTyping = false;
+        if (cb) cb();
+      }
+    }, 25);
+  },
+
+  advance() {
+    if (this.state.isTyping) {
+      // 跳过打字动画
+      this.state.isTyping = false;
+      const line = this.state.dialogueLines[this.state.dialogueIdx];
+      document.getElementById('d-text').textContent = line.text;
+      document.getElementById('d-hint').style.display = 'block';
+      return;
+    }
+    this.state.dialogueIdx++;
+    if (this.state.dialogueIdx < this.state.dialogueLines.length) {
+      this.showCurrentLine();
+    } else {
+      document.getElementById('d-hint').style.display = 'none';
+      if (this._resolveNext && !this.state.showingChoices) {
+        const r = this._resolveNext; this._resolveNext = null; r();
+      }
+    }
+  },
+
+  // ========== 结局 ==========
+  async playEnding() {
+    this.setLoading(true);
+    let ending;
+    try {
+      ending = await api('/api/generate-ending', {
+        all_choices: this.state.allChoices.map(c => ({
+          action: c.action, impact: c.impact
+        })),
+        emotions_collected: this.state.emotions.map(id => {
+          const e = EMOTIONS.find(em => em.id === id);
+          return e || { id, name: id };
+        }),
+        guests_outcomes: this.state.guestsOutcomes,
+      });
+    } catch(e) {
+      console.error('结局生成失败:', e);
+      ending = {
+        icon: '🌙', title: '归宿',
+        desc: '十种情感汇聚于心。你理解了人类情感的复杂——喜悦与悲伤共存，愤怒与愧疚交织。你的前世执念在这些理解中渐渐松动。',
+        sub: '忘川典当行的门打开了。门外不是街——是一道温柔的光。'
+      };
+    }
+    this.setLoading(false);
+
+    document.getElementById('ending-icon').textContent = ending.icon || '🌙';
+    document.getElementById('ending-title').textContent = ending.title || '归宿';
+    document.getElementById('ending-desc').textContent = ending.desc || '';
+    document.getElementById('ending-sub').textContent = ending.sub || '';
+
+    this.hideEnterMemoryButton();
+    document.getElementById('dialogue-layer').style.display = 'none';
+    await this.fade(600);
+    setTimeout(() => document.getElementById('ending').classList.add('on'), 500);
+  },
+
+  backToTitle() {
+    document.getElementById('ending').classList.remove('on');
+    document.getElementById('memory-overlay').classList.remove('on');
+    this.hideHUD();
+    this.hidePortrait();
+    this.hideEnterMemoryButton();
+    this.state.gameStarted = false;
+    this.state.playingLines = false;
+    this.setScene('title');
+    document.getElementById('dialogue-layer').style.display = 'none';
+    document.getElementById('d-text').textContent = '';
+    document.getElementById('speaker').textContent = '';
+    this.setBG('');
+    this.setLoading(false);
+  },
+
+  // ========== 记忆库房 ==========
+  showVault() {
+    this.state.paused = true;
+    const panel = document.getElementById('panel-vault');
+    const content = document.getElementById('vault-content');
+    if (this.state.memories.length === 0) {
+      content.innerHTML = '<p style="color:#8a8070;text-align:center;padding:3rem;">库房空荡荡的。还没有任何记忆被收集。</p>';
+    } else {
+      content.innerHTML = this.state.memories.map((m, i) => `
+        <div class="mem-card">
+          <div class="mem-badge">${m.emoIcon} ${m.emotionName}</div>
+          <div class="mem-owner">来自：${m.npc}</div>
+          <div class="mem-title">第${i+1}段记忆 · 操作：${m.operation}</div>
+          <div class="mem-text">${m.choices ? m.choices.map(c => {
+            const labelMap = {intervene:'🔧 干预', observe:'👁️ 旁观', counsel:'💬 开解'};
+            return `${labelMap[c.action]||c.action}(${c.impact})`;
+          }).join(' → ') : ''}</div>
+          <div class="mem-status" style="font-size:.7rem;color:#8a8070;margin-top:.4rem;">${m.time}</div>
+        </div>
+      `).join('');
+    }
+    panel.classList.add('on');
+  },
+
+  // ========== 存档 ==========
+  showSave() {
+    this.state.paused = true;
+    const panel = document.getElementById('panel-save');
+    const content = document.getElementById('save-content');
+    const isTitle = !this.state.gameStarted;
+    document.getElementById('save-title').textContent = isTitle ? '读档' : '存档 / 读档';
+
+    let html = '';
+    for (let i=1; i<=5; i++) {
+      const key = 'wangchuan_v3_save_'+i;
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        try {
+          const s = JSON.parse(raw);
+          html += `<div class="save-slot">
+            <div class="save-info"><span class="save-scene">存档${i} · ${s.emotions.length}/10情感 · ${s.memories.length}段记忆</span><span class="save-when">${s.time}</span></div>
+            <div><button class="slot-btn" onclick="G.doLoad(${i})">读取</button>${isTitle?'':`<button class="slot-btn" onclick="G.doSave(${i})">覆盖</button>`}<button class="slot-btn" onclick="G.doDel(${i})">删除</button></div>
+          </div>`;
+        }catch(e){}
+      } else {
+        html += `<div class="save-slot blank">
+          <div class="save-info"><span class="save-scene">存档${i} · 空</span><span class="save-when">—</span></div>
+          <div>${isTitle ? '' : `<button class="slot-btn" onclick="G.doSave(${i})">保存</button>`}</div>
+        </div>`;
+      }
+    }
+    content.innerHTML = html;
+    panel.classList.add('on');
+  },
+
+  doSave(i) {
+    const data = {
+      emotions: this.state.emotions,
+      memories: this.state.memories,
+      allNPCs: this.state.allNPCs,
+      allChoices: this.state.allChoices,
+      guestsOutcomes: this.state.guestsOutcomes,
+      time: new Date().toLocaleString(),
+    };
+    localStorage.setItem('wangchuan_v3_save_'+i, JSON.stringify(data));
+    this.closePanels();
+  },
+
+  doLoad(i) {
+    const raw = localStorage.getItem('wangchuan_v3_save_'+i);
+    if (!raw) return;
+    try {
+      const s = JSON.parse(raw);
+      this.state.emotions = s.emotions || [];
+      this.state.memories = s.memories || [];
+      this.state.allNPCs = s.allNPCs || [];
+      this.state.allChoices = s.allChoices || [];
+      this.state.guestsOutcomes = s.guestsOutcomes || [];
+      this.state.gameStarted = true;
+      this.state.currentMemory = '';
+      this.state.currentScenes = [];
+      this.state.currentSceneIdx = 0;
+      this.closePanels();
+      this.setScene('game');
+      this.setBG(this.scenes.interior);
+      this.showHUD();
+      this.hidePortrait();
+      this.updateHUD();
+      document.getElementById('dialogue-layer').style.display = 'block';
+      document.getElementById('memory-overlay').classList.remove('on');
+
+      // 检查是否已收集完
+      if (this.state.emotions.length >= 10) {
+        this.playEnding();
+        return;
+      }
+
+      this.spawnNPC();
+    }catch(e){
+      console.error('读档失败:', e);
+    }
+  },
+
+  doDel(i) {
+    localStorage.removeItem('wangchuan_v3_save_'+i);
+    this.showSave();
+  },
+
+  closePanels() {
+    document.getElementById('panel-vault').classList.remove('on');
+    document.getElementById('panel-save').classList.remove('on');
+    this.state.paused = false;
+  },
+};
+
+// 初始化
+document.addEventListener('DOMContentLoaded', () => G.init());
+console.log('忘川典当行 v3.0 - AI实时剧情·进入记忆 已就绪');
+console.log('🌊 玩法：进入客人记忆 → 在每个场景做出选择 → 干预/旁观/开解 → 综合结局');
+</script>
+</body>
+</html>

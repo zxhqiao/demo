@@ -1,0 +1,105 @@
+{
+  "version": "2.0",
+  "game_title": "忘川典当行 · AI实时剧情游戏",
+  "memories": [
+    {
+      "id": "mem_001",
+      "owner_name": "周念安",
+      "owner_id": "zhou_nian_an",
+      "primary_emotion": "悲伤",
+      "secondary_emotions": ["愧疚", "恐惧"],
+      "title": "急诊室的小女孩",
+      "content": "那个女孩被送来的时候已经没了心跳。车祸，五岁。我做了二十三分钟心肺复苏，手都麻木了。最后——她走了。我走出急诊室，看见她妈妈蹲在墙角，手里还攥着一个没拆封的芭比娃娃。那天晚上我值完夜班，在更衣室里哭了很久。不是第一次面对死亡，但那个娃娃——让我再也撑不住了。",
+      "emotional_tone": "负面",
+      "intensity": 10,
+      "tags": ["急诊室", "死亡", "女孩", "车祸", "芭比娃娃", "护士", "无力感"],
+      "linked_npc_names": ["小女孩", "女孩母亲", "值班医生老张"],
+      "is_sealed": false,
+      "is_rewritten": false
+    },
+    {
+      "id": "mem_002",
+      "owner_name": "沈鹤年",
+      "owner_id": "shen_he_nian",
+      "primary_emotion": "怀念",
+      "secondary_emotions": ["感慨", "无奈"],
+      "title": "念槐下的聂政",
+      "content": "我至今记得那个叫聂政的人。他来典当的时候，背着一把断弦的琴。他说要把关于一个人的所有记忆都当掉——一个已经死了三百年的人。我说，客官，三百年前的记忆你留着作甚？他说，我答应过她，生生世世都记得。可是太痛了，痛得我每一世都活不下去。",
+      "emotional_tone": "复杂",
+      "intensity": 8,
+      "tags": ["历史", "琴", "轮回", "承诺", "痛苦", "典当行"],
+      "linked_npc_names": ["聂政", "无名女子"],
+      "is_sealed": true,
+      "is_rewritten": false
+    },
+    {
+      "id": "mem_003",
+      "owner_name": "未知（主角）",
+      "owner_id": "player",
+      "primary_emotion": "困惑",
+      "secondary_emotions": ["怀念", "不安"],
+      "title": "梦中的铜铃声",
+      "content": "你隐约记得——很小的时候，手腕上似乎也有一个铜铃。但后来不知道什么时候，它就不见了。你问过父母，他们都说你记错了。但每次听到铜铃声，你的心就会莫名地疼一下。那种疼不是身体上的，而是……像是有人在很远的地方，喊你的名字。",
+      "emotional_tone": "中性偏负面",
+      "intensity": 6,
+      "tags": ["童年", "铜铃", "梦", "遗忘", "名字", "伏笔"],
+      "linked_npc_names": [],
+      "is_sealed": false,
+      "is_rewritten": false
+    },
+    {
+      "id": "mem_004",
+      "owner_name": "还魂者·柳",
+      "owner_id": "wandering_soul_liu",
+      "primary_emotion": "绝望",
+      "secondary_emotions": ["执念", "迷茫"],
+      "title": "第三百年的等待",
+      "content": "我在忘川边等了三百二十年。我等的那个人，早就投胎了不知道多少次。但我连她的样貌都记不清了——因为我把"她"典当掉了。我只知道，我在等一个人。等一个人回来。可是等到了又怎样呢？我已经不认识她了。",
+      "emotional_tone": "负面",
+      "intensity": 9,
+      "tags": ["等待", "轮回", "遗忘", "执念", "还魂者", "悲剧"],
+      "linked_npc_names": ["无名女子（已转世）"],
+      "is_sealed": true,
+      "is_rewritten": false
+    },
+    {
+      "id": "mem_005",
+      "owner_name": "冥府司·判官",
+      "owner_id": "underworld_judge",
+      "primary_emotion": "无奈",
+      "secondary_emotions": ["严肃", "谨慎"],
+      "title": "一份特殊契约",
+      "content": "典当行与冥府司的契约，写在三千年前的第一张纸上。条款很简单：生者可在忘川典当记忆，冥府不可干涉。但有一条附加条款——若有人典当了全部记忆，其魂魄将归冥府所有。这就是代价。不是我定的，是造化定的。",
+      "emotional_tone": "中性",
+      "intensity": 7,
+      "tags": ["契约", "冥府司", "代价", "规则", "历史", "造化"],
+      "linked_npc_names": ["沈忘（首任掌柜）", "冥王"],
+      "is_sealed": true,
+      "is_rewritten": false
+    }
+  ],
+  "bond_events": [
+    {
+      "id": "bond_001",
+      "npc": "周念安",
+      "event": "劝说保留记忆",
+      "bond_change": 2,
+      "trigger": "choice_memory -> persuade_keep"
+    },
+    {
+      "id": "bond_002",
+      "npc": "沈掌柜",
+      "event": "袒露心声",
+      "bond_change": 3,
+      "trigger": "choice_river -> reveal_self"
+    }
+  ],
+  "ai_content_credits": {
+    "world_view": "CodeBuddy AI 生成 · 暗黑国风架空世界观",
+    "characters": "CodeBuddy AI 生成 · NPC角色设定与背景故事",
+    "dialogues": "CodeBuddy AI 生成 · 全剧情对话与分支剧本",
+    "visuals": "腾讯云多模态生成 · 场景/角色/UI美术",
+    "memories": "CodeBuddy AI 生成 · 5段独立记忆故事",
+    "game_engine": "CodeBuddy AI 辅助开发 · Web游戏引擎"
+  }
+}
